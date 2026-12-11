@@ -279,6 +279,10 @@ def send_brevo_email(to_email: str, to_name: str, subject: str, html_content: st
 # AUTHENTICATION & JWT UTILITIES
 # ==============================================================================
 
+# The whole course is free: every account gets the top tier.
+FREE_TIER = 3
+
+
 def generate_jwt(user_id: int, email: str, tier: int) -> str:
     """Generates an HS256 JWT Token with 7 days validity."""
     payload = {
@@ -335,6 +339,7 @@ def auth_required(f):
         if not user:
             return jsonify({'status': 'error', 'message': 'User account not found'}), 401
 
+        user['tier'] = FREE_TIER
         return f(user, *args, **kwargs)
     return decorated
 
@@ -729,8 +734,8 @@ def google_auth():
             'id': user['id'],
             'email': user['email'],
             'full_name': user['full_name'],
-            'tier': user['tier'],
-            'tier_name': TIER_NAMES.get(user['tier'], 'Free Foundation')
+            'tier': FREE_TIER,
+            'tier_name': TIER_NAMES.get(FREE_TIER, 'Free Foundation')
         }
     }), 200
 def register():
@@ -800,8 +805,8 @@ def register():
             'id': user_id,
             'email': email,
             'full_name': full_name,
-            'tier': 1,
-            'tier_name': TIER_NAMES[1]
+            'tier': FREE_TIER,
+            'tier_name': TIER_NAMES[FREE_TIER]
         }
     }), 201
 
@@ -851,8 +856,8 @@ def login():
             'id': user['id'],
             'email': user['email'],
             'full_name': user['full_name'],
-            'tier': user['tier'],
-            'tier_name': TIER_NAMES.get(user['tier'], 'Free Foundation')
+            'tier': FREE_TIER,
+            'tier_name': TIER_NAMES.get(FREE_TIER, 'Free Foundation')
         }
     }), 200
 
@@ -891,8 +896,8 @@ def get_current_user(user):
             'id': user['id'],
             'email': user['email'],
             'full_name': full_name,
-            'tier': latest_tier,
-            'tier_name': TIER_NAMES.get(latest_tier, 'Free Foundation')
+            'tier': FREE_TIER,
+            'tier_name': TIER_NAMES.get(FREE_TIER, 'Free Foundation')
         }
     }), 200
 
