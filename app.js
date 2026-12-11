@@ -1,6 +1,6 @@
 /**
  * Korean Mastery Nigeria - Frontend Controller & Application Engine
- * Handles JWT Auth, Paystack Popups, Auto-Reconciliation, SRS Flashcards,
+ * Handles JWT Auth, SRS Flashcards,
  * Canvas Writing, Dialogue Simulation, Quizzes, and PDF Certificate Generation.
  */
 
@@ -48,10 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 function handleUrlHash() {
   const hash = window.location.hash;
-  if (hash === '#payment-success') {
-    showNotification("Payment verified successfully! Welcome to your upgraded tier! 🇰🇷", "success");
-    if (state.token) fetchCurrentUser();
-  } else if (hash.startsWith('#tab-')) {
+  if (hash.startsWith('#tab-')) {
     const tabName = hash.replace('#tab-', '');
     switchTab(tabName);
   }
@@ -222,146 +219,10 @@ async function handleLogin(e) {
 }
 
 // ==============================================================================
-// PAYSTACK PAYMENT & CHECKOUT ENGINE
-// ==============================================================================
-
-async function startCheckout(tier) {
-  if (!state.user) {
-    openModal('registerModal');
-    showNotification("Please create your account first to link your course access.", "info");
-    return;
-  }
-
-  const currentTier = state.user.tier || 1;
-  if (currentTier >= tier) {
-    showNotification(`You already have full access to ${tier === 3 ? "Fluency Suite" : "Survival Korean"}!`, "info");
-    return;
-  }
-
-  showNotification("Redirecting to Paystack secure checkout...", "info");
-
-  try {
-    const res = await fetch(`${API_BASE}/paystack/initialize`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${state.token}`
-      },
-      body: JSON.stringify({ tier })
-    });
-    const data = await res.json();
-
-    if (!res.ok || data.status !== 'success') {
-      alert(data.message || "Failed to initialize Paystack checkout. Please try again.");
-      return;
-    }
-
-    // Direct redirect to official Paystack payment dashboard
-    if (data.authorization_url) {
-      window.location.href = data.authorization_url;
-      return;
-    }
-
-    // Demo simulation fallback if no live keys
-    showPaymentSimulationModal(tier, data.reference, data.amount_kobo);
-
-  } catch (err) {
-    console.error("Checkout error:", err);
-    alert("Connection error: " + (err.message || "Please check your network and click Unlock again."));
-  }
-}
-
-function showPaymentSimulationModal(tier, reference, amountKobo) {
-  const tierName = tier === 3 ? "Fluency & Career Suite (Tier 3)" : "Survival Korean (Tier 2)";
-  const priceNaira = (amountKobo / 100).toLocaleString();
-
-  const modalHtml = `
-    <div class="modal-card" style="text-align: center;">
-      <div style="font-size: 2.5rem; margin-bottom: 0.5rem;">💳</div>
-      <h3 style="font-size: 1.4rem; font-weight: 800; margin-bottom: 0.5rem; color: #0f172a;">Paystack Secure Checkout</h3>
-      <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 1.5rem;">Enrolling in <strong>${tierName}</strong></p>
-      
-      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; text-align: left;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-          <span style="color: #64748b;">Amount Due:</span>
-          <strong style="color: #0f172a; font-size: 1.1rem;">₦${priceNaira}</strong>
-        </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
-          <span style="color: #64748b;">Customer:</span>
-          <span style="font-weight: 600; color: #334155;">${escapeHtml(state.user.email)}</span>
-        </div>
-        <div style="display: flex; justify-content: space-between;">
-          <span style="color: #64748b;">Reference:</span>
-          <code style="font-size: 0.75rem; background: #e2e8f0; padding: 2px 4px; border-radius: 4px;">${reference}</code>
-        </div>
-      </div>
-
-      <button class="btn btn-primary btn-lg" style="width: 100%; margin-bottom: 0.75rem;" onclick="completeDemoPayment('${reference}', ${tier})">
-        Confirm & Activate ₦${priceNaira} Access
-      </button>
-      <button class="btn btn-outline btn-sm" style="width: 100%;" onclick="closeModal('paymentModal')">Cancel</button>
-    </div>
-  `;
-
-  let pModal = document.getElementById('paymentModal');
-  if (!pModal) {
-    pModal = document.createElement('div');
-    pModal.id = 'paymentModal';
-    pModal.className = 'modal-backdrop';
-    document.body.appendChild(pModal);
-  }
-  pModal.innerHTML = modalHtml;
-  pModal.classList.add('active');
-}
-
-async function completeDemoPayment(reference, tier) {
-  closeModal('paymentModal');
-  await verifyPaymentServer(reference, tier);
-}
-
-async function verifyPaymentServer(reference, tier) {
-  try {
-    const res = await fetch(`${API_BASE}/paystack/verify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${state.token}`
-      },
-      body: JSON.stringify({ reference, tier })
-    });
-    const data = await res.json();
-
-    if (res.ok && data.status === 'success') {
-      state.user.tier = data.tier;
-      state.user.tier_name = data.tier_name;
-      updateUIForUser();
-      showNotification(`Payment verified! ${data.tier_name} is now fully unlocked! 🇰🇷`, "success");
-      switchTab(tier === 3 ? 'tier3_epstopik' : 'tier2_numbers');
-    } else {
-      alert(data.message || "Payment verification failed.");
-    }
-  } catch (err) {
-    alert("Network error during payment verification.");
-  }
-}
-
-// ==============================================================================
 // COURSE TABS & CONTENT RENDERER
 // ==============================================================================
 
 function switchTab(tabId) {
-  const userTier = (state.user && state.user.tier) ? state.user.tier : 1;
-
-  // Enforce Tier Access
-  if (tabId.startsWith('tier2_') && userTier < 2) {
-    showUpgradeModal(2);
-    return;
-  }
-  if (tabId.startsWith('tier3_') && userTier < 3) {
-    showUpgradeModal(3);
-    return;
-  }
-
   state.activeTab = tabId;
 
   // Update active class on sidebar
@@ -376,30 +237,7 @@ function switchTab(tabId) {
 }
 
 function updateSidebarLocks() {
-  const userTier = (state.user && state.user.tier) ? state.user.tier : 1;
-
-  document.querySelectorAll('.portal-nav-item').forEach(item => {
-    const tab = item.getAttribute('data-tab');
-    const lockIcon = item.querySelector('.lock-icon');
-
-    if (tab.startsWith('tier2_')) {
-      if (userTier < 2) {
-        item.classList.add('locked');
-        if (lockIcon) lockIcon.style.display = 'inline';
-      } else {
-        item.classList.remove('locked');
-        if (lockIcon) lockIcon.style.display = 'none';
-      }
-    } else if (tab.startsWith('tier3_')) {
-      if (userTier < 3) {
-        item.classList.add('locked');
-        if (lockIcon) lockIcon.style.display = 'inline';
-      } else {
-        item.classList.remove('locked');
-        if (lockIcon) lockIcon.style.display = 'none';
-      }
-    }
-  });
+  document.querySelectorAll('.portal-nav-item').forEach(item => item.classList.remove('locked'));
 }
 
 function renderTabContent(tabId) {
@@ -501,7 +339,7 @@ function renderTabContent(tabId) {
     case 'tier2_numbers':
       area.innerHTML = `
         <div>
-          <span class="badge badge-tier2">Tier 2: Survival Korean (₦500)</span>
+          <span class="badge badge-tier2">Tier 2: Survival Korean </span>
           <h2 style="font-size: 1.75rem; font-weight: 800; margin: 0.25rem 0 1rem;">The Dual Number Systems</h2>
           <div style="background: #fef3c7; border: 1px solid #fde68a; padding: 1rem; border-radius: 8px; color: #92400e; font-weight: 600; font-size: 0.9rem; margin-bottom: 1.5rem;">
             ${data.survival.numbers.ruleGuide}
@@ -541,7 +379,7 @@ function renderTabContent(tabId) {
     case 'tier2_daily':
       area.innerHTML = `
         <div>
-          <span class="badge badge-tier2">Tier 2: Survival Korean (₦500)</span>
+          <span class="badge badge-tier2">Tier 2: Survival Korean </span>
           <h2 style="font-size: 1.75rem; font-weight: 800; margin: 0.25rem 0 1.5rem;">Restaurant, Transport & Daily Survival</h2>
         </div>
 
@@ -589,7 +427,7 @@ function renderTabContent(tabId) {
     case 'tier3_epstopik':
       area.innerHTML = `
         <div>
-          <span class="badge badge-tier3">Tier 3: Fluency & Career Tools (₦2,000)</span>
+          <span class="badge badge-tier3">Tier 3: Fluency & Career Tools </span>
           <h2 style="font-size: 1.75rem; font-weight: 800; margin: 0.25rem 0 1rem;">EPS-TOPIK & Industrial Workplace Terms</h2>
           <p style="color: #64748b; margin-bottom: 1.5rem;">
             Essential high-frequency terminology for the South Korea E-9 Employment Permit System exam, factory operations, and industrial safety.
@@ -1304,25 +1142,6 @@ function openModal(modalId) {
 function closeModal(modalId) {
   const modal = document.getElementById(modalId);
   if (modal) modal.classList.remove('active');
-}
-
-function showUpgradeModal(tier) {
-  const modal = document.getElementById('upgradeModal');
-  const title = document.getElementById('upgradeModalTitle');
-  const price = document.getElementById('upgradeModalPrice');
-  const btn = document.getElementById('upgradeModalBtn');
-
-  if (tier === 3) {
-    title.innerText = "Unlock Tier 3: Fluency & Career Tools";
-    price.innerText = "₦2,000";
-    btn.onclick = () => { closeModal('upgradeModal'); startCheckout(3); };
-  } else {
-    title.innerText = "Unlock Tier 2: Survival Korean";
-    price.innerText = "₦500";
-    btn.onclick = () => { closeModal('upgradeModal'); startCheckout(2); };
-  }
-
-  modal.classList.add('active');
 }
 
 function showNotification(message, type = 'info') {
