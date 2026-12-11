@@ -18,107 +18,56 @@
   --body:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR","Malgun Gothic",Arial,sans-serif;
   --backdrop:radial-gradient(ellipse at 72% 40%,#16275a 0%,#0b1330 45%,#070d1f 78%);
 }
-.hangul-row{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0 4px}
-.hangul-row span{display:grid;place-items:center;width:58px;height:58px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font:700 1.9rem/1 var(--script);color:var(--fg)}
 </style>
 </head>
-<body data-site="korean" data-app="app.html" data-token="km_token">
+<body data-site="korean" data-app="app.html">
 <a class="skip" href="#start">Skip to content</a>
-<div class="progress" aria-hidden="true"></div>
 <div class="backdrop" aria-hidden="true"></div>
 <canvas id="stage" aria-hidden="true"></canvas>
 <div class="shade" aria-hidden="true"></div>
 
 <header class="top">
-  <a class="brand" href="index.html?intro" aria-label="Korean Mastery home"><span class="seal" aria-hidden="true">한</span>Korean Mastery</a>
-  <a class="btn btn-primary btn-sm" href="app.html" data-enter>Enter the classroom <span class="arrow" aria-hidden="true">→</span></a>
+  <a class="brand" href="index.html">Korean Mastery</a>
+  <a class="enter" href="app.html">Enter the classroom<i aria-hidden="true">&rarr;</i></a>
 </header>
 
 <main id="start">
-  <section class="beat" aria-labelledby="h-hero">
-    <div class="col">
-      <span class="hero-glyphs" aria-hidden="true">안녕하세요</span>
-      <p class="kicker">Korean for Nigerian learners</p>
-      <h1 id="h-hero">Read Korean in an afternoon.</h1>
-      <p class="lead">Hangul was designed to be learned fast. Start there, then build the Korean you need for work, scholarships and the shows you love. Fifteen minutes a day. Completely free.</p>
-      <div class="cta-row">
-        <a class="btn btn-primary" href="app.html" data-enter>Start learning <span class="arrow" aria-hidden="true">→</span></a>
-        <a class="btn btn-ghost" href="#path">Take the tour</a>
-      </div>
-      <div class="cue" aria-hidden="true"><i></i>Scroll</div>
-    </div>
+  <section class="ch txt">
+    <span class="ghost-word" aria-hidden="true">한</span>
+    <h1><span class="ln"><span>Read Korean</span></span><span class="ln"><span>in an</span></span><span class="ln"><span>afternoon.</span></span></h1>
+    <p class="sub fade" style="--d:.55s">Hangul was designed to be learned fast. Start there, then build the Korean you need for work, scholarships and the shows you love.</p>
+    <div><a class="go fade" style="--d:.75s" href="app.html">Start learning <i aria-hidden="true">&rarr;</i></a></div>
   </section>
 
-  <section class="beat" id="path" aria-labelledby="h-path">
-    <div class="wide">
-      <p class="kicker rv">The path</p>
-      <h2 id="h-path" class="rv" style="--d:.05s">Three tiers. Each one opens the next.</h2>
-      <p class="lead rv" style="--d:.1s">Everything is unlocked from day one. The order is a suggestion that works.</p>
-      <div class="path">
-        <article class="stage-card rv" style="--d:.1s">
-          <span class="num script" aria-hidden="true">1</span>
-          <h3>Foundation</h3><span class="tag">Hangul and first words</span>
-          <ul><li>The Hangul alphabet, letter by letter</li><li>Your first vocabulary</li><li>A quiz to lock it in</li></ul>
-        </article>
-        <article class="stage-card rv" style="--d:.2s">
-          <span class="num script" aria-hidden="true">2</span>
-          <h3>Survival Korean</h3><span class="tag">Everyday use</span>
-          <ul><li>Numbers, both Korean systems</li><li>Daily-life phrases</li><li>A quiz to lock it in</li></ul>
-        </article>
-        <article class="stage-card rv" style="--d:.3s">
-          <span class="num script" aria-hidden="true">3</span>
-          <h3>Fluency tools</h3><span class="tag">Exam and practice</span>
-          <ul><li>EPS-TOPIK preparation</li><li>SRS flashcards</li><li>Hangul writing canvas</li><li>Dialogue practice</li><li>Certificate of completion</li></ul>
-        </article>
-      </div>
-    </div>
+  <section class="ch say txt">
+    <h2><span class="ln"><span>Letters built</span></span><span class="ln"><span>like a system.</span></span></h2>
+    <div class="big" data-slide="-16" style="" aria-label="한글">한글</div>
+    <p class="gloss fade"><b>한</b>han &nbsp; <b>글</b>geul &nbsp; the Korean alphabet</p>
   </section>
 
-  <section class="beat" aria-labelledby="h-why">
-    <div class="col" style="max-width:40rem">
-      <p class="kicker rv">Why Korean, why now</p>
-      <h2 id="h-why" class="rv" style="--d:.05s">A language with doors in Nigeria.</h2>
-      <div class="facts">
-        <div class="fact rv" style="--d:.1s"><span class="big" aria-hidden="true">일</span><p><b>EPS E-9 work visas.</b> Korea's employment permit system tests Korean through EPS-TOPIK. The Fluency tier is built around that exam.</p></div>
-        <div class="fact rv" style="--d:.2s"><span class="big" aria-hidden="true">학</span><p><b>Global Korea Scholarship.</b> A fully funded route to study in Korea, where Korean helps from the application onward.</p></div>
-        <div class="fact rv" style="--d:.3s"><span class="big" aria-hidden="true">회</span><p><b>Korean companies at home.</b> Samsung, LG and Daewoo all operate in Nigeria and value people who speak the language.</p></div>
-        <div class="fact rv" style="--d:.4s"><span class="big" aria-hidden="true">극</span><p><b>K-drama and K-pop.</b> Learn enough to follow lyrics and scenes without leaning on subtitles.</p></div>
-      </div>
-    </div>
+  <section class="ch path txt">
+    <h2><span class="ln"><span>Three tiers.</span></span></h2>
+    <ol class="reel">
+      <li><span class="n" aria-hidden="true">1</span><div><h3>Foundation</h3><p>Hangul letter by letter, your first words, and a quiz to lock them in.</p></div></li>
+      <li><span class="n" aria-hidden="true">2</span><div><h3>Survival Korean</h3><p>Both Korean number systems and everyday phrases, with a quiz.</p></div></li>
+      <li><span class="n" aria-hidden="true">3</span><div><h3>Fluency tools</h3><p>EPS-TOPIK preparation, spaced-repetition flashcards, a Hangul writing canvas, dialogue practice and a certificate.</p></div></li>
+    </ol>
   </section>
 
-  <section class="beat" aria-labelledby="h-loop">
-    <div class="wide">
-      <p class="kicker rv">How learning works</p>
-      <h2 id="h-loop" class="rv" style="--d:.05s">Learn it, drill it, write it, prove it.</h2>
-      <ol class="loop">
-        <li class="rv" style="--d:.1s"><b>Read</b><span>Sound out Hangul with audio from the very first screen.</span></li>
-        <li class="rv" style="--d:.2s"><b>Drill</b><span>Spaced-repetition flashcards bring words back before you forget them.</span></li>
-        <li class="rv" style="--d:.3s"><b>Write</b><span>Practise letters on the Hangul canvas.</span></li>
-        <li class="rv" style="--d:.4s"><b>Prove</b><span>Quizzes at every tier and a certificate when you finish.</span></li>
-      </ol>
-      <div class="hangul-row rv" style="--d:.5s" aria-label="Sample Hangul letters"><span>ㄱ</span><span>ㄴ</span><span>ㅏ</span><span>ㅗ</span><span>한</span></div>
-    </div>
+  <section class="ch why txt">
+    <p class="scrub">Korea hires through <em>EPS-TOPIK</em>, funds study through the <em>Global Korea Scholarship</em>, and Samsung, LG and Daewoo already work in Nigeria. Or you just want to follow the lyrics <em>without subtitles</em>.</p>
   </section>
 
-  <section class="beat" aria-labelledby="h-free">
-    <div class="col" style="max-width:40rem">
-      <p class="kicker rv">The price</p>
-      <p class="free-word rv" id="h-free" style="--d:.05s">Free.</p>
-      <p class="lead rv" style="--d:.1s;margin-top:10px">No card. No trial timer. Nothing locked.</p>
-      <ul class="checks rv" style="--d:.15s">
-        <li>All three tiers</li><li>EPS-TOPIK preparation</li><li>SRS flashcards</li><li>Hangul canvas</li><li>Dialogue practice</li><li>Certificate of completion</li>
-      </ul>
-      <div class="cta-row rv" style="--d:.2s">
-        <a class="btn btn-primary" href="app.html" data-enter>Open the classroom <span class="arrow" aria-hidden="true">→</span></a>
-      </div>
-    </div>
+  <section class="ch free txt">
+    <h2><span class="ln"><span>Free.</span></span></h2>
+    <p class="sub fade">No card, no trial timer, nothing locked. All three tiers, EPS-TOPIK preparation, flashcards, the Hangul canvas, dialogue practice and a certificate.</p>
+    <div><a class="go fade" href="app.html">Open the classroom <i aria-hidden="true">&rarr;</i></a></div>
   </section>
 </main>
 
 <footer>
   <span>© 2026 Korean Mastery Nigeria</span>
-  <nav aria-label="Footer"><a href="app.html" data-enter>Classroom (Terms and Privacy are in its footer)</a></nav>
+  <nav aria-label="Footer"><a href="app.html">Classroom</a></nav>
 </footer>
 
 <script src="intro.js"></script>
