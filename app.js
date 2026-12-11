@@ -30,9 +30,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   setupAuthModals();
   setupLegalModals();
 
-  // Initialize Google Auth when ready
-  setTimeout(initGoogleAuth, 500);
-
   if (state.token) {
     await fetchCurrentUser();
   } else {
@@ -1009,108 +1006,6 @@ function togglePasswordVisibility(inputId, btn) {
     btn.innerText = '👁️';
     btn.title = 'Show Password';
   }
-}
-
-const GOOGLE_CLIENT_ID = '903382447333-h4sinotuhup096ik0392b1rgsk7jnlun.apps.googleusercontent.com';
-
-function initGoogleAuth() {
-  if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
-    google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: handleGoogleResponse,
-      auto_select: false,
-      cancel_on_tap_outside: true
-    });
-
-    // Render Google buttons if containers exist
-    const regContainer = document.getElementById('googleButtonRegister');
-    if (regContainer) {
-      google.accounts.id.renderButton(regContainer, {
-        theme: 'outline',
-        size: 'large',
-        width: '100%',
-        text: 'continue_with',
-        shape: 'rectangular',
-        logo_alignment: 'center'
-      });
-    }
-
-    const loginContainer = document.getElementById('googleButtonLogin');
-    if (loginContainer) {
-      google.accounts.id.renderButton(loginContainer, {
-        theme: 'outline',
-        size: 'large',
-        width: '100%',
-        text: 'continue_with',
-        shape: 'rectangular',
-        logo_alignment: 'center'
-      });
-    }
-  }
-}
-
-function triggerGoogleSignIn() {
-  if (typeof google !== 'undefined' && google.accounts && google.accounts.id) {
-    google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      callback: handleGoogleResponse
-    });
-    google.accounts.id.prompt();
-  } else {
-    promptManualGoogleAuth();
-  }
-}
-
-async function handleGoogleResponse(response) {
-  showNotification("Signing in with Google...", "info");
-  try {
-    const res = await fetch(`${API_BASE}/auth/google`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ credential: response.credential })
-    });
-    const data = await res.json();
-    if (res.ok && data.status === 'success') {
-      state.token = data.token;
-      state.user = data.user;
-      localStorage.setItem('km_token', data.token);
-      closeModal('loginModal');
-      closeModal('registerModal');
-      updateUIForUser();
-      showNotification(`Welcome, ${data.user.full_name}! 🇰🇷`, "success");
-    } else {
-      alert(data.message || "Google sign-in failed.");
-    }
-  } catch (err) {
-    alert("Connection error during Google authentication.");
-  }
-}
-
-function promptManualGoogleAuth() {
-  const email = prompt("Enter your Google Account email to continue:");
-  if (!email || !email.includes('@')) return;
-  const fullName = email.split('@')[0].replace('.', ' ').toUpperCase();
-
-  fetch(`${API_BASE}/auth/google`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: email.trim(), full_name: fullName })
-  })
-  .then(res => res.json())
-  .then(data => {
-    if (data.status === 'success') {
-      state.token = data.token;
-      state.user = data.user;
-      localStorage.setItem('km_token', data.token);
-      closeModal('loginModal');
-      closeModal('registerModal');
-      updateUIForUser();
-      showNotification(`Welcome, ${data.user.full_name}! 🇰🇷`, "success");
-    } else {
-      alert(data.message || "Google login failed.");
-    }
-  })
-  .catch(() => alert("Network error connecting to Google service."));
 }
 
 function setupNavigation() {

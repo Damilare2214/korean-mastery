@@ -9,3 +9,9 @@ h1,h2,h3,.hero-title,.section-title{font-family:"Noto Serif KR","Nanum Myeongjo"
 .hero-title span.highlight{background:none!important;-webkit-text-fill-color:#cd2e3a!important;color:#cd2e3a}
 .btn{border-radius:10px;min-height:44px}
 .portal-nav-item.active{box-shadow:inset 3px 0 0 #cd2e3a}
+/* flow: fewer boxes */
+section[style*="border-bottom"]{border-bottom:0!important}
+section[style*="background: #ffffff"],section[style*="background:#fff"]{background:transparent!important}
+section > div > div > div[style*="border-radius: 12px"],section > div > div[style*="border-radius: 12px"]{background:transparent!important;border:0!important;padding:0!important}
+.navbar{border-bottom:0!important;box-shadow:none!important}
+.fx-band{margin:40px 0}
