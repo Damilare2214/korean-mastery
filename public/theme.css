@@ -1,0 +1,11 @@
+/* Theme layer: loads after the app's own CSS, restyles tokens and surfaces only. */
+:focus-visible{outline:3px solid var(--tf);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.card,.stage-card,.tier-card,.li,.lesson-item,.kj,.kana{transition:transform .22s ease,box-shadow .22s ease,border-color .22s}.card:hover,.tier-card:hover,.li:hover,.kj:hover{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+:root{--tf:#1e3a8a;--bg-main:#f7f4ec;--bg-card:#fffdf8;--border:#e2dccb;--primary:#14285f;--primary-hover:#0c1a42}
+body{background:var(--bg-main)}
+h1,h2,h3,.hero-title,.section-title{font-family:"Noto Serif KR","Nanum Myeongjo","Batang",Georgia,serif;letter-spacing:-.01em}
+.hero-section{background:radial-gradient(circle at 85% 10%,#dfe7fb 0%,#f7f4ec 55%)!important}
+.hero-title span.highlight{background:none!important;-webkit-text-fill-color:#cd2e3a!important;color:#cd2e3a}
+.btn{border-radius:10px;min-height:44px}
+.portal-nav-item.active{box-shadow:inset 3px 0 0 #cd2e3a}
