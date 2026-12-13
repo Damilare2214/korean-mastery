@@ -1,221 +1,34 @@
 /**
- * Korean Mastery Nigeria - Frontend Controller & Application Engine
- * Handles JWT Auth, SRS Flashcards,
- * Canvas Writing, Dialogue Simulation, Quizzes, and PDF Certificate Generation.
+ * Korean Mastery Nigeria: classroom controller.
+ * No accounts: every lesson is open and progress is kept in this browser (localStorage km_progress).
  */
 
-// Application State
 const state = {
-  user: null,
-  token: localStorage.getItem('km_token') || null,
   activeTab: 'tier1_hangul',
-  progress: {},
+  progress: JSON.parse(localStorage.getItem('km_progress') || '{}'),
   flashcards: [],
   currentCardIndex: 0,
   isCardFlipped: false,
   canvasDrawing: false
 };
+localStorage.removeItem('km_token');   // old logins are no longer used
 
-// API Base URL (Direct Production Render Backend or local dev)
-const API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-  ? '/api'
-  : 'https://korean-mastery-backend.onrender.com/api';
+function saveProgress() {
+  localStorage.setItem('km_progress', JSON.stringify(state.progress));
+  updateProgressBar();
+}
 
-// ==============================================================================
-// INITIALIZATION & EVENT LISTENERS
-// ==============================================================================
-
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
   setupNavigation();
-  setupAuthModals();
-  setupLegalModals();
-
-  if (state.token) {
-    await fetchCurrentUser();
-  } else {
-    updateUIForGuest();
-  }
-
-  // Load initial tab
   renderTabContent(state.activeTab);
-
-  // Check URL hash for payment return or tab routing
+  updateProgressBar();
   handleUrlHash();
 });
 
 function handleUrlHash() {
   const hash = window.location.hash;
-  if (hash.startsWith('#tab-')) {
-    const tabName = hash.replace('#tab-', '');
-    switchTab(tabName);
-  }
+  if (hash.startsWith('#tab-')) switchTab(hash.replace('#tab-', ''));
 }
-
-// ==============================================================================
-// AUTHENTICATION & SESSION MANAGEMENT
-// ==============================================================================
-
-async function fetchCurrentUser() {
-  try {
-    const res = await fetch(`${API_BASE}/auth/me`, {
-      headers: { 'Authorization': `Bearer ${state.token}` }
-    });
-    const data = await res.json();
-
-    if (res.ok && data.status === 'success') {
-      state.user = data.user;
-      updateUIForUser();
-      loadUserProgress();
-    } else {
-      logout();
-    }
-  } catch (err) {
-    console.warn("Auth check error:", err);
-  }
-}
-
-function updateUIForUser() {
-  const navAuth = document.getElementById('navAuthContainer');
-  const userTier = state.user.tier || 1;
-  const tierName = state.user.tier_name || (userTier === 3 ? "Fluency Suite" : userTier === 2 ? "Survival Korean" : "Free Foundation");
-
-  let badgeClass = 'badge-free';
-  if (userTier === 2) badgeClass = 'badge-tier2';
-  if (userTier === 3) badgeClass = 'badge-tier3';
-
-  navAuth.innerHTML = `
-    <div style="display: flex; align-items: center; gap: 0.75rem;">
-      <span class="badge ${badgeClass}">${tierName}</span>
-      <span style="font-weight: 700; font-size: 0.9rem; color: #1e293b;">${escapeHtml(state.user.full_name)}</span>
-      <button class="btn btn-outline btn-sm" onclick="logout()">Logout</button>
-    </div>
-  `;
-
-  // Update Portal Sidebar
-  const sidebarUser = document.getElementById('sidebarUserInfo');
-  if (sidebarUser) {
-    sidebarUser.innerHTML = `
-      <div class="user-status-card">
-        <div class="user-name">${escapeHtml(state.user.full_name)}</div>
-        <div class="user-email">${escapeHtml(state.user.email)}</div>
-        <div style="margin-top: 0.5rem;"><span class="badge ${badgeClass}">${tierName}</span></div>
-      </div>
-    `;
-  }
-
-  // Update Lock Status on Sidebar items
-  updateSidebarLocks();
-}
-
-function updateUIForGuest() {
-  const navAuth = document.getElementById('navAuthContainer');
-  navAuth.innerHTML = `
-    <button class="btn btn-outline btn-sm" onclick="openModal('loginModal')">Log In</button>
-    <button class="btn btn-primary btn-sm" onclick="openModal('registerModal')">Get Started Free</button>
-  `;
-
-  const sidebarUser = document.getElementById('sidebarUserInfo');
-  if (sidebarUser) {
-    sidebarUser.innerHTML = `
-      <div class="user-status-card">
-        <div class="user-name">Guest Learner</div>
-        <div class="user-email">Free Hangul Foundation Active</div>
-        <div style="margin-top: 0.5rem;"><span class="badge badge-free">Free Foundation</span></div>
-      </div>
-    `;
-  }
-  updateSidebarLocks();
-}
-
-function logout() {
-  localStorage.removeItem('km_token');
-  state.token = null;
-  state.user = null;
-  updateUIForGuest();
-  showNotification("You have been safely logged out.", "info");
-  renderTabContent('tier1_hangul');
-}
-
-async function handleRegister(e) {
-  e.preventDefault();
-  const form = e.target;
-  const submitBtn = form.querySelector('button[type="submit"]');
-  const originalBtnText = submitBtn.innerText;
-  
-  const full_name = form.full_name.value.trim();
-  const email = form.email.value.trim();
-  const password = form.password.value.trim();
-
-  submitBtn.disabled = true;
-  submitBtn.innerText = "Creating account...";
-
-  try {
-    const res = await fetch(`${API_BASE}/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ full_name, email, password })
-    });
-    const data = await res.json();
-
-    if (res.ok && data.status === 'success') {
-      state.token = data.token;
-      state.user = data.user;
-      localStorage.setItem('km_token', data.token);
-      closeModal('registerModal');
-      updateUIForUser();
-      showNotification("Account created! Free Foundation unlocked! 🇰🇷", "success");
-      form.reset();
-    } else {
-      alert(data.message || "Registration failed. Please check your details.");
-    }
-  } catch (err) {
-    alert("The server is waking up. Please wait 10 seconds and tap the button again!");
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.innerText = originalBtnText;
-  }
-}
-
-async function handleLogin(e) {
-  e.preventDefault();
-  const form = e.target;
-  const submitBtn = form.querySelector('button[type="submit"]');
-  const originalBtnText = submitBtn.innerText;
-
-  const email = form.email.value.trim();
-  const password = form.password.value.trim();
-
-  submitBtn.disabled = true;
-  submitBtn.innerText = "Logging in...";
-
-  try {
-    const res = await fetch(`${API_BASE}/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password })
-    });
-    const data = await res.json();
-
-    if (res.ok && data.status === 'success') {
-      state.token = data.token;
-      state.user = data.user;
-      localStorage.setItem('km_token', data.token);
-      closeModal('loginModal');
-      updateUIForUser();
-      showNotification(`Welcome back, ${state.user.full_name}! 🇰🇷`, "success");
-      form.reset();
-    } else {
-      alert(data.message || "Invalid email or password.");
-    }
-  } catch (err) {
-    alert("The server is waking up. Please wait 10 seconds and tap the button again!");
-  } finally {
-    submitBtn.disabled = false;
-    submitBtn.innerText = originalBtnText;
-  }
-}
-
-// ==============================================================================
 // COURSE TABS & CONTENT RENDERER
 // ==============================================================================
 
@@ -231,10 +44,8 @@ function switchTab(tabId) {
   });
 
   renderTabContent(tabId);
-}
-
-function updateSidebarLocks() {
-  document.querySelectorAll('.portal-nav-item').forEach(item => item.classList.remove('locked'));
+  state.progress['seen_' + tabId] = { completed: true };
+  saveProgress();
 }
 
 function renderTabContent(tabId) {
@@ -252,7 +63,7 @@ function renderTabContent(tabId) {
             <span class="badge badge-free">Tier 1: Free Foundation</span>
             <h2 style="font-size: 1.75rem; font-weight: 800; margin-top: 0.25rem;">Hangul Vowels & Consonants</h2>
           </div>
-          <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('안녕하세요')">🔊 Test Audio</button>
+          <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('안녕하세요')">Test audio</button>
         </div>
         <p style="color: #64748b; margin-bottom: 1.5rem;">
           Hangul was scientifically invented in 1443 by King Sejong the Great. Each vowel represents Heaven, Earth, and Human, while consonants mimic your mouth and vocal tract shapes.
@@ -265,7 +76,7 @@ function renderTabContent(tabId) {
               <div class="char-glyph">${v.char}</div>
               <div class="char-rom">${v.rom}</div>
               <div class="char-desc">${v.desc}</div>
-              <button class="audio-btn">🔊 Listen</button>
+              <button class="audio-btn">Listen</button>
             </div>
           `).join('')}
         </div>
@@ -277,7 +88,7 @@ function renderTabContent(tabId) {
               <div class="char-glyph">${c.char}</div>
               <div class="char-rom">${c.rom}</div>
               <div class="char-desc">${c.desc}</div>
-              <button class="audio-btn">🔊 Listen</button>
+              <button class="audio-btn">Listen</button>
             </div>
           `).join('')}
         </div>
@@ -293,7 +104,7 @@ function renderTabContent(tabId) {
         </div>
 
         <div style="text-align: center; margin-top: 2.5rem;">
-          <button class="btn btn-primary btn-lg" onclick="switchTab('tier1_words')">Next: 25 Daily Starter Words →</button>
+          <button class="btn btn-primary btn-lg" onclick="switchTab('tier1_words')">Next: 25 Daily Starter Words</button>
         </div>
       `;
       break;
@@ -310,7 +121,7 @@ function renderTabContent(tabId) {
               <div>
                 <div style="display: flex; justify-content: space-between; align-items: flex-start;">
                   <span class="hangul-text" style="font-size: 1.5rem; font-weight: 800; color: #1e3a8a;">${w.hangul}</span>
-                  <button class="audio-btn" onclick="playKoreanAudio('${w.hangul}')">🔊</button>
+                  <button class="audio-btn" onclick="playKoreanAudio('${w.hangul}')">Listen</button>
                 </div>
                 <div style="color: #dc2626; font-size: 0.85rem; font-weight: 600; margin-top: 0.2rem;">${w.rom}</div>
                 <div style="color: #0f172a; font-weight: 700; margin-top: 0.5rem;">${w.meaning}</div>
@@ -323,7 +134,7 @@ function renderTabContent(tabId) {
         </div>
 
         <div style="text-align: center; margin-top: 2.5rem;">
-          <button class="btn btn-primary btn-lg" onclick="switchTab('tier1_quiz')">Take the Hangul Mastery Quiz →</button>
+          <button class="btn btn-primary btn-lg" onclick="switchTab('tier1_quiz')">Take the Hangul quiz</button>
         </div>
       `;
       break;
@@ -368,7 +179,7 @@ function renderTabContent(tabId) {
         </div>
 
         <div style="text-align: center; margin-top: 2.5rem;">
-          <button class="btn btn-primary btn-lg" onclick="switchTab('tier2_daily')">Next: Restaurant & Travel Survival →</button>
+          <button class="btn btn-primary btn-lg" onclick="switchTab('tier2_daily')">Next: Restaurant & Travel Survival</button>
         </div>
       `;
       break;
@@ -380,7 +191,7 @@ function renderTabContent(tabId) {
           <h2 style="font-size: 1.75rem; font-weight: 800; margin: 0.25rem 0 1.5rem;">Restaurant, Transport & Daily Survival</h2>
         </div>
 
-        <h3 style="font-size: 1.2rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.75rem;">🍜 Restaurant & Food Survival</h3>
+        <h3 style="font-size: 1.2rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.75rem;">Restaurants and food</h3>
         <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 2rem;">
           ${data.survival.restaurant.map(r => `
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
@@ -388,14 +199,14 @@ function renderTabContent(tabId) {
                 <span class="hangul-text" style="font-size: 1.35rem; font-weight: 800; color: #0f172a;">${r.phrase}</span>
                 <span style="color: #dc2626; font-size: 0.85rem; font-weight: 600; margin-left: 0.5rem;">[${r.rom}]</span>
                 <div style="font-weight: 700; color: #2563eb; margin-top: 0.25rem;">${r.meaning}</div>
-                <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">💡 ${r.note}</div>
+                <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">${r.note}</div>
               </div>
-              <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('${r.phrase}')">🔊 Listen</button>
+              <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('${r.phrase}')">Listen</button>
             </div>
           `).join('')}
         </div>
 
-        <h3 style="font-size: 1.2rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.75rem;">🚕 Transport & Commuting</h3>
+        <h3 style="font-size: 1.2rem; font-weight: 700; color: #1e3a8a; margin-bottom: 0.75rem;">Getting around</h3>
         <div style="display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 2rem;">
           ${data.survival.transport.map(t => `
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; display: flex; justify-content: space-between; align-items: center;">
@@ -403,15 +214,15 @@ function renderTabContent(tabId) {
                 <span class="hangul-text" style="font-size: 1.35rem; font-weight: 800; color: #0f172a;">${t.phrase}</span>
                 <span style="color: #dc2626; font-size: 0.85rem; font-weight: 600; margin-left: 0.5rem;">[${t.rom}]</span>
                 <div style="font-weight: 700; color: #2563eb; margin-top: 0.25rem;">${t.meaning}</div>
-                <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">💡 ${t.note}</div>
+                <div style="font-size: 0.8rem; color: #64748b; margin-top: 0.25rem;">${t.note}</div>
               </div>
-              <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('${t.phrase}')">🔊 Listen</button>
+              <button class="btn btn-outline btn-sm" onclick="playKoreanAudio('${t.phrase}')">Listen</button>
             </div>
           `).join('')}
         </div>
 
         <div style="text-align: center; margin-top: 2rem;">
-          <button class="btn btn-primary btn-lg" onclick="switchTab('tier2_quiz')">Take Survival Korean Exam →</button>
+          <button class="btn btn-primary btn-lg" onclick="switchTab('tier2_quiz')">Take Survival Korean Exam</button>
         </div>
       `;
       break;
@@ -438,7 +249,7 @@ function renderTabContent(tabId) {
                 <span class="badge" style="background:#fee2e2; color:#991b1b; font-size: 0.7rem; margin-bottom: 0.5rem;">${item.category}</span>
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 0.25rem;">
                   <span class="hangul-text" style="font-size: 1.35rem; font-weight: 800; color: #1e3a8a;">${item.term}</span>
-                  <button class="audio-btn" onclick="playKoreanAudio('${item.term.split(' ')[0]}')">🔊</button>
+                  <button class="audio-btn" onclick="playKoreanAudio('${item.term.split(' ')[0]}')">Listen</button>
                 </div>
                 <div style="font-weight: 700; color: #0f172a; margin-top: 0.35rem;">${item.meaning}</div>
               </div>
@@ -450,7 +261,7 @@ function renderTabContent(tabId) {
         </div>
 
         <div style="text-align: center; margin-top: 2.5rem;">
-          <button class="btn btn-primary btn-lg" onclick="switchTab('tier3_srs')">Launch SRS Flashcards Engine →</button>
+          <button class="btn btn-primary btn-lg" onclick="switchTab('tier3_srs')">Practise with flashcards</button>
         </div>
       `;
       break;
@@ -529,13 +340,11 @@ async function submitQuiz(e, quizKey) {
 
     if (parseInt(selected) === q.answer) {
       correctCount++;
-      expBox.style.background = '#dcfce7';
-      expBox.style.color = '#15803d';
-      expBox.innerHTML = `✅ <strong>Correct!</strong> ${q.explain}`;
+      expBox.className = 'quiz-explain ok';
+      expBox.innerHTML = `<strong>Correct.</strong> ${q.explain}`;
     } else {
-      expBox.style.background = '#fee2e2';
-      expBox.style.color = '#991b1b';
-      expBox.innerHTML = `❌ <strong>Incorrect.</strong> ${q.explain}`;
+      expBox.className = 'quiz-explain no';
+      expBox.innerHTML = `<strong>Not quite.</strong> ${q.explain}`;
     }
   });
 
@@ -543,31 +352,16 @@ async function submitQuiz(e, quizKey) {
   const passed = percentage >= quiz.passScore;
   const resultBox = document.getElementById('quizResultBox');
   resultBox.style.display = 'block';
-
   resultBox.innerHTML = `
-    <div style="background: ${passed ? '#dcfce7' : '#fef3c7'}; border: 2px solid ${passed ? '#22c55e' : '#f59e0b'}; padding: 2rem; border-radius: 12px; max-width: 500px; margin: 0 auto;">
-      <h3 style="font-size: 1.5rem; font-weight: 800; color: #0f172a;">${passed ? '🎉 Congratulations!' : '📚 Keep Reviewing!'}</h3>
-      <p style="font-size: 1.2rem; font-weight: 700; margin: 0.5rem 0;">Your Score: ${percentage}% (${correctCount}/${quiz.questions.length})</p>
-      <p style="font-size: 0.9rem; color: #475569;">${passed ? 'You have officially passed this module assessment.' : 'You need 70% to pass. Review the materials and try again!'}</p>
+    <div class="quiz-result">
+      <h3>${passed ? 'Passed' : 'Not yet'}: ${percentage}% (${correctCount} of ${quiz.questions.length})</h3>
+      <p>${passed ? 'Well done. This quiz counts towards your certificate.' : `You need ${quiz.passScore}% to pass. Review the lesson and try again.`}</p>
     </div>
   `;
 
-  // Update progress to server if logged in
-  if (state.token) {
-    try {
-      await fetch(`${API_BASE}/progress/update`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${state.token}`
-        },
-        body: JSON.stringify({ lesson_id: quizKey, completed: passed, score: percentage })
-      });
-      loadUserProgress();
-    } catch (err) {
-      console.warn("Failed to record quiz progress", err);
-    }
-  }
+  const prev = state.progress[quizKey] || {};
+  state.progress[quizKey] = { completed: !!(prev.completed || passed), score: Math.max(prev.score || 0, percentage) };
+  saveProgress();
 }
 
 // ==============================================================================
@@ -600,7 +394,7 @@ function renderFlashcardsStage(container) {
       
       <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 1.5rem; font-size: 0.85rem; color: #64748b;">
         <span id="fcProgressLabel">Card 1 of ${state.flashcards.length}</span>
-        <button class="btn btn-outline btn-sm" onclick="playCurrentCardAudio()">🔊 Hear Word</button>
+        <button class="btn btn-outline btn-sm" onclick="playCurrentCardAudio()">Listen</button>
       </div>
     </div>
   `;
@@ -643,20 +437,6 @@ function toggleCardFlip() {
 }
 
 async function handleSrsRating(rating) {
-  const card = state.flashcards[state.currentCardIndex];
-
-  // Submit to server if token exists
-  if (state.token) {
-    fetch(`${API_BASE}/flashcards/review`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${state.token}`
-      },
-      body: JSON.stringify({ card_id: card.id, rating })
-    }).catch(console.warn);
-  }
-
   // Next card
   state.currentCardIndex = (state.currentCardIndex + 1) % state.flashcards.length;
   state.isCardFlipped = false;
@@ -807,7 +587,7 @@ function renderDialogueStep(scenario, stepIndex) {
   if (stepIndex >= scenario.steps.length) {
     container.innerHTML += `
       <div style="background: #dcfce7; border: 1px solid #86efac; border-radius: 8px; padding: 1.25rem; text-align: center; margin-top: 1.5rem;">
-        <h4 style="color: #15803d; font-weight: 800; font-size: 1.2rem;">🎉 Scenario Completed!</h4>
+        <h4 style="color: #15803d; font-weight: 800; font-size: 1.2rem;">Dialogue complete.</h4>
         <p style="font-size: 0.9rem; color: #166534; margin-top: 0.25rem;">You handled all conversation prompts with cultural fluency.</p>
       </div>
     `;
@@ -825,7 +605,7 @@ function renderDialogueStep(scenario, stepIndex) {
         <div style="font-size: 0.8rem; font-weight: 700; color: #64748b;">${step.speaker}</div>
         <div class="hangul-text" style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0.25rem 0;">${step.korean}</div>
         <div style="font-size: 0.85rem; color: #475569;">${step.english}</div>
-        <button class="audio-btn" style="margin-top: 0.5rem;" onclick="playKoreanAudio('${step.korean}')">🔊 Listen</button>
+        <button class="audio-btn" style="margin-top: 0.5rem;" onclick="playKoreanAudio('${step.korean}')">Listen</button>
       </div>
     </div>
 
@@ -857,78 +637,50 @@ function selectDialogueChoice(scenarioId, stepIndex, optionIndex) {
 }
 
 // ==============================================================================
-// VERIFIABLE CERTIFICATE OF COMPLETION (TIER 3)
+// CERTIFICATE OF COMPLETION: drawn on this device; no account, no verification code
 // ==============================================================================
 
+const CERT_QUIZZES = { hangul_quiz: 'Hangul quiz', survival_quiz: 'Survival quiz' };
+
 function renderCertificateSection(container) {
-  const studentName = (state.user && state.user.full_name) ? state.user.full_name : "Your Name";
-  const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-
+  const ready = Object.keys(CERT_QUIZZES).every(k => (state.progress[k] || {}).completed);
   container.innerHTML = `
-    <div>
-      <span class="badge badge-tier3">Tier 3: Fluency & Career Tools</span>
-      <h2 style="font-size: 1.75rem; font-weight: 800; margin: 0.25rem 0 0.5rem;">Official Digital Certificate of Completion</h2>
-      <p style="color: #64748b; font-size: 0.9rem;">Verifiable credential suitable for EPS-TOPIK profiles, GKS applications, and LinkedIn.</p>
-    </div>
-
-    <div class="cert-preview-card">
-      <div style="color: #64748b; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.05em;">KOREAN MASTERY NIGERIA • 한국어 마스터</div>
-      <h3 style="color: #dc2626; font-size: 1.85rem; font-weight: 900; margin: 0.5rem 0;">CERTIFICATE OF COMPLETION</h3>
-      <p style="font-size: 0.9rem; color: #475569;">This is to officially certify that</p>
-      
-      <div style="font-size: 1.75rem; font-weight: 900; color: #0f172a; margin: 1rem 0 0.5rem; text-decoration: underline; text-underline-offset: 6px; text-decoration-color: #2563eb;">
-        ${escapeHtml(studentName.toUpperCase())}
-      </div>
-      
-      <p style="font-size: 0.88rem; color: #334155; max-width: 650px; margin: 0.75rem auto 1.5rem; line-height: 1.5;">
-        has successfully demonstrated verified mastery of Korean Hangul script, Sino & Native Korean number systems, conversational survival structures, corporate etiquette, and foundational EPS-TOPIK vocational competencies.
-      </p>
-
-      <div class="cert-seal">
-        <span>VERIFIED</span>
-        <span>KM-NG</span>
-        <span>2026</span>
-      </div>
-
-      <div style="display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: #64748b; margin-top: 1.5rem; border-top: 1px solid #e2e8f0; padding-top: 1rem;">
-        <span>Issue Date: ${today}</span>
-        <span>Credential: Verifiable Digital Document</span>
-      </div>
-    </div>
-
-    <div style="text-align: center; margin-top: 2rem;">
-      <button class="btn btn-primary btn-lg" onclick="generateAndDownloadCert()">
-        📥 Download Official PDF Certificate
-      </button>
-    </div>
+    <h2 class="lesson-title">Certificate of completion</h2>
+    <p class="lesson-lede">Pass both quizzes and you can make a certificate for this course. It is drawn on your device and has no verification code. It is not an EPS-TOPIK or TOPIK result.</p>
+    <ul class="cert-reqs">${Object.entries(CERT_QUIZZES).map(([k, n]) => `<li>${n}: ${(state.progress[k] || {}).completed ? '<b>passed</b>' : 'not yet'}</li>`).join('')}</ul>
+    ${ready ? `
+      <label class="field"><span>Your full name, as it should appear</span><input id="certName" maxlength="80" autocomplete="name"></label>
+      <button class="btn btn-primary" onclick="makeCertificate()">Make my certificate</button>
+      <canvas id="certCanvas" width="1600" height="1131" hidden></canvas>
+      <p id="certActions"></p>` : '<p>Take the quizzes in lessons 3 and 6, then come back here.</p>'}
   `;
 }
 
-async function generateAndDownloadCert() {
-  if (!state.token) {
-    openModal('registerModal');
-    return;
-  }
-
-  try {
-    const res = await fetch(`${API_BASE}/certificate/generate`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${state.token}`
-      }
-    });
-    const data = await res.json();
-
-    if (res.ok && data.status === 'success') {
-      window.location.href = data.download_url;
-      showNotification(`Certificate generated! Verification code: ${data.cert_code}`, "success");
-    } else {
-      alert(data.message || "Failed to generate certificate.");
-    }
-  } catch (err) {
-    alert("Network error generating certificate.");
-  }
+async function makeCertificate() {
+  const name = (document.getElementById('certName').value || '').trim();
+  if (name.length < 2) { showNotification('Please type your full name.', 'error'); return; }
+  try { await document.fonts.load('80px "Nanum Brush Script"', '수료증한'); } catch (e) {}
+  const cv = document.getElementById('certCanvas'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
+  x.fillStyle = '#f6f1e6'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#1b1713'; x.lineWidth = 6; x.strokeRect(60, 60, W - 120, H - 120); x.lineWidth = 2; x.strokeRect(78, 78, W - 156, H - 156);
+  x.textAlign = 'center'; x.fillStyle = '#1b1713';
+  x.font = '150px "Nanum Brush Script", serif'; x.fillText('수료증', W / 2, 300);
+  x.font = '600 44px Georgia, serif'; x.fillText('Certificate of Completion', W / 2, 380);
+  x.font = '28px Georgia, serif'; x.fillStyle = '#5e554b'; x.fillText('Korean Mastery Nigeria certifies that', W / 2, 470);
+  let size = 76; x.fillStyle = '#1b1713'; x.font = `italic 600 ${size}px Georgia, serif`;
+  while (x.measureText(name).width > W - 360 && size > 40) { size -= 4; x.font = `italic 600 ${size}px Georgia, serif`; }
+  x.fillText(name, W / 2, 580);
+  x.font = '28px Georgia, serif'; x.fillStyle = '#5e554b';
+  x.fillText('has completed the course: Hangul, the two number systems, survival Korean,', W / 2, 670);
+  x.fillText('EPS-TOPIK vocabulary, Hangul writing and dialogue practice.', W / 2, 712);
+  x.fillText('Date: ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }), W / 2, 820);
+  x.font = '20px Georgia, serif'; x.fillStyle = '#8a8178';
+  x.fillText('A certificate of course completion. It is not a TOPIK or EPS-TOPIK result.', W / 2, 1010);
+  // Red seal with 한 cut out of it
+  x.save(); x.translate(W - 300, 880); x.rotate(-.04); x.fillStyle = '#b02e22'; x.fillRect(-70, -70, 140, 140);
+  x.globalCompositeOperation = 'destination-out'; x.font = '120px "Nanum Brush Script", serif'; x.textBaseline = 'middle'; x.fillText('한', 0, 8); x.restore();
+  cv.hidden = false; cv.style.width = '100%';
+  document.getElementById('certActions').innerHTML = '<a class="btn btn-primary" download="korean-mastery-certificate.png" href="' + cv.toDataURL('image/png') + '">Download (PNG)</a>';
 }
 
 // ==============================================================================
@@ -957,55 +709,14 @@ function playKoreanAudio(text) {
 // PROGRESS TRACKING & DATA SYNC
 // ==============================================================================
 
-async function loadUserProgress() {
-  if (!state.token) return;
-
-  try {
-    const res = await fetch(`${API_BASE}/progress`, {
-      headers: { 'Authorization': `Bearer ${state.token}` }
-    });
-    const data = await res.json();
-    if (res.ok && data.status === 'success') {
-      state.progress = data.progress || {};
-      updateProgressBar();
-    }
-  } catch (err) {
-    console.warn("Could not load user progress", err);
-  }
-}
-
 function updateProgressBar() {
-  const totalLessons = 6;
-  const completedCount = Object.keys(state.progress).filter(k => state.progress[k].completed).length;
-  const pct = Math.min(100, Math.round((completedCount / totalLessons) * 100));
+  const tabs = [...document.querySelectorAll('.portal-nav-item')].map(i => i.dataset.tab);
+  const pct = tabs.length ? Math.round(tabs.filter(t => (state.progress['seen_' + t] || {}).completed).length / tabs.length * 100) : 0;
 
   const bar = document.getElementById('progressBarFill');
   const label = document.getElementById('progressPercentageLabel');
   if (bar) bar.style.width = `${pct}%`;
   if (label) label.innerText = `${pct}%`;
-}
-
-// ==============================================================================
-// MODAL CONTROLLERS
-// ==============================================================================
-
-// ==============================================================================
-// PASSWORD VISIBILITY TOGGLE & GOOGLE AUTH
-// ==============================================================================
-
-function togglePasswordVisibility(inputId, btn) {
-  const input = document.getElementById(inputId);
-  if (!input) return;
-
-  if (input.type === 'password') {
-    input.type = 'text';
-    btn.innerText = '🙈';
-    btn.title = 'Hide Password';
-  } else {
-    input.type = 'password';
-    btn.innerText = '👁️';
-    btn.title = 'Show Password';
-  }
 }
 
 function setupNavigation() {
@@ -1015,18 +726,6 @@ function setupNavigation() {
       switchTab(tab);
     });
   });
-}
-
-function setupAuthModals() {
-  const regForm = document.getElementById('registerForm');
-  if (regForm) regForm.addEventListener('submit', handleRegister);
-
-  const loginForm = document.getElementById('loginForm');
-  if (loginForm) loginForm.addEventListener('submit', handleLogin);
-}
-
-function setupLegalModals() {
-  // Bound through inline onclick
 }
 
 function openModal(modalId) {
